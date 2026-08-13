@@ -191,7 +191,22 @@ func (s *Server) handleDiscoverOpenCode(w http.ResponseWriter, r *http.Request) 
 	}
 	if err := s.store.Create(r.Context(), sess); err != nil {
 		if errors.Is(err, storage.ErrConflict) {
-			writeError(w, http.StatusConflict, "conflict", "session already exists: "+sess.ID)
+			// Idempotent confirm: re-selecting an already-created Threadline
+			// session returns it so the UI can continue into analyze/review
+			// without a dead-end 409 (integration: main user flow).
+			existing, getErr := s.store.Get(r.Context(), sess.ID)
+			if getErr != nil {
+				writeError(w, http.StatusInternalServerError, "internal", "read existing session: "+getErr.Error())
+				return
+			}
+			// Refresh source selection / project association from this confirm.
+			existing.Project = repo
+			existing.SourceSessionIDs = append([]string(nil), req.SessionIDs...)
+			if updErr := s.store.Update(r.Context(), existing); updErr != nil {
+				writeError(w, http.StatusInternalServerError, "internal", "update existing session: "+updErr.Error())
+				return
+			}
+			writeJSON(w, http.StatusOK, sessionResponse{Session: existing})
 			return
 		}
 		writeError(w, http.StatusInternalServerError, "internal", "create session: "+err.Error())
