@@ -158,6 +158,20 @@ function createWindow(): void {
   }
 }
 
+// Native directory picker — sandboxed renderers no longer get File.path from
+// <input webkitdirectory>, so Browse must go through dialog.showOpenDialog.
+ipcMain.handle("threadline:pick-directory", async () => {
+  const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+  const result = await dialog.showOpenDialog(win, {
+    properties: ["openDirectory"],
+    title: "Select a git repository",
+  });
+  if (result.canceled || result.filePaths.length === 0) {
+    return { canceled: true };
+  }
+  return { canceled: false, path: result.filePaths[0] };
+});
+
 // Native save-file dialog for exported artifacts (renderer cannot show one).
 ipcMain.handle(
   "threadline:save-file",
