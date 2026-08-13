@@ -46,8 +46,19 @@ export default function ImportPage({ onAnalyze }: ImportPageProps) {
   const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const runInspect = useCallback(async () => {
-    if (!path.trim()) {
+    const trimmed = path.trim();
+    if (!trimmed) {
       setInspectError("Enter an absolute path to a local git repository.");
+      return;
+    }
+    // Relative paths are resolved against the backend cwd and will fail
+    // confusingly ("directory does not exist"). Require absolute input.
+    const isAbsolute =
+      trimmed.startsWith("/") ||
+      /^[A-Za-z]:[\\/]/.test(trimmed) ||
+      trimmed.startsWith("\\\\");
+    if (!isAbsolute) {
+      setInspectError("Path must be absolute (e.g. /home/you/project), not a relative folder name.");
       return;
     }
     setInspecting(true);
@@ -55,7 +66,7 @@ export default function ImportPage({ onAnalyze }: ImportPageProps) {
     setDiscoverError(null);
     setConfirmError(null);
     try {
-      const result: InspectProjectResponse = await inspectProject(path.trim());
+      const result: InspectProjectResponse = await inspectProject(trimmed);
       setRepository(result.repository);
       setGit(result.git);
       // Auto-run discovery after a successful inspect.

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useState } from "react";
 import { FolderOpen } from "lucide-react";
 import Button from "../common/Button";
 import { ApiError } from "../../api/client";
@@ -12,8 +12,15 @@ interface RepositoryPickerProps {
 }
 
 /**
- * Repository path input with a native directory picker (Electron provides
- * `File.path`; in a plain browser the user pastes the absolute path).
+ * Repository path input with a native directory picker.
+ *
+ * In Electron, Browse uses `dialog.showOpenDialog` via the preload bridge so
+ * the result is always an absolute filesystem path. Sandboxed Chromium no
+ * longer exposes `File.path` on `<input webkitdirectory>`, which previously
+ * caused relative folder names (e.g. "threadline-source-demo") to be sent and
+ * then resolved against the backend process cwd.
+ *
+ * Outside Electron the user pastes the absolute path manually.
  */
 export default function RepositoryPicker({
   value,
@@ -22,21 +29,27 @@ export default function RepositoryPicker({
   loading,
   error,
 }: RepositoryPickerProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [browseError, setBrowseError] = useState<string | null>(null);
 
-  const pickDirectory = () => {
-    inputRef.current?.click();
+  const pickDirectory = async () => {
+    setBrowseError(null);
+    const bridge = window.threadline;
+    if (!bridge?.pickDirectory) {
+      setBrowseError(
+        "Browse needs the Electron shell (native dialog). Paste an absolute path instead, e.g. /home/you/project."
+      );
+      return;
+    }
+    try {
+      const result = await bridge.pickDirectory();
+      if (result.canceled || !result.path) return;
+      onChange(result.path);
+    } catch (err) {
+      setBrowseError(err instanceof Error ? err.message : "Could not open the directory picker.");
+    }
   };
 
-  const onFiles = (files: FileList | null) => {
-    const first = files?.[0];
-    if (!first) return;
-    // Electron exposes the absolute path on File; fall back to the directory
-    // name so the user can complete the absolute path manually.
-    const absolute = (first as File & { path?: string }).path;
-    const rel = first.webkitRelativePath?.split("/")[0];
-    onChange(absolute || rel || "");
-  };
+  const displayError = error || browseError;
 
   return (
     <div>
@@ -49,22 +62,17 @@ export default function RepositoryPicker({
           className="input font-mono"
           placeholder="/absolute/path/to/repository"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            setBrowseError(null);
+            onChange(e.target.value);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") onInspect();
           }}
           spellCheck={false}
         />
-        <input
-          ref={inputRef}
-          type="file"
-          className="hidden"
-          // @ts-expect-error webkitdirectory is non-standard but supported by Chromium/Electron
-          webkitdirectory=""
-          onChange={(e) => onFiles(e.target.files)}
-        />
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={pickDirectory} icon={<FolderOpen className="h-4 w-4" />}>
+          <Button variant="secondary" onClick={() => void pickDirectory()} icon={<FolderOpen className="h-4 w-4" />}>
             Browse…
           </Button>
           <Button variant="primary" onClick={onInspect} loading={loading}>
@@ -72,7 +80,7 @@ export default function RepositoryPicker({
           </Button>
         </div>
       </div>
-      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+      {displayError && <p className="mt-2 text-xs text-danger">{displayError}</p>}
     </div>
   );
 }

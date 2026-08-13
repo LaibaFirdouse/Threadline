@@ -4,8 +4,14 @@
  *
  * The renderer is otherwise a plain web app: it talks to the Go backend over
  * HTTP. The preload only adds Node/Electron capabilities the browser cannot
- * provide: a native save-file dialog and the resolved backend base URL.
+ * provide: native dialogs and the resolved backend base URL.
  */
+
+export interface PickDirectoryResult {
+  canceled: boolean;
+  /** Absolute filesystem path when the user selected a directory. */
+  path?: string;
+}
 
 export interface SaveFileResult {
   /** true when the user picked a location and the file was written. */
@@ -21,6 +27,8 @@ export interface SaveFileResult {
 export interface ThreadlineBridge {
   /** Backend base URL resolved by the main process (THREADLINE_ADDR). */
   getBackendBaseUrl: () => string;
+  /** Native open-directory dialog; returns an absolute path. */
+  pickDirectory: () => Promise<PickDirectoryResult>;
   /** Native save dialog + file write for exported artifacts. */
   saveFile: (defaultName: string, content: string) => Promise<SaveFileResult>;
 }
