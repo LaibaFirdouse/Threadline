@@ -1,0 +1,17 @@
+{
+  "threadline": {
+    "schemaVersion": 1
+  },
+  "source": {
+    "type": "opencode"
+  },
+  "sourceSessionIds": ["ses_005b7ef1affeB1j9B4qI0UFpYG"],
+  "repository": {
+    "path": "/home/laiba/Desktop/laiba/threadline-source-demo",
+    "worktree": "/home/laiba/Desktop/laiba/threadline-source-demo",
+    "vcs": "git",
+    "head": "c4935eb"
+  },
+  "generatedAt": "2026-08-13T19:45:00.000Z",
+  "contextVersion": 1
+}
