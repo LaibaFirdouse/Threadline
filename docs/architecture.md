@@ -194,3 +194,21 @@ Each context item should include:
 - vector database
 - complex RAG
 - production telemetry
+
+---
+
+## Notes
+
+### Observation: MVP scope includes editing context, but the API defines no write endpoint
+
+The MVP scope lists an "editable context UI", and the frontend responsibilities
+include "editing context". However, the API in this document exposes no write
+endpoint for the extracted development context: all four endpoints are
+session-oriented, and the only way to read context is `GET /api/sessions/:id`.
+There is no `PUT`/`PATCH` (or similar) endpoint for saving edited context items
+back to the backend, and no write endpoint of any kind today.
+
+This is an observation only — the four endpoints above are left untouched. A
+future iteration of the API should define how edited context items persist
+(e.g. backend-local session state, per the Storage section) so the editable
+context UI in the MVP scope can be wired end to end.
